@@ -25,6 +25,15 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
+      - name: Extract project ZIP if present
+        run: |
+          set -euo pipefail
+          if [ -f MINERAST.zip ] && [ -z "$(find . -maxdepth 3 -name project.godot -print | head -n 1)" ]; then
+            echo "Extracting MINERAST.zip"
+            unzip -q -o MINERAST.zip
+          fi
+          ls -la
+
       - name: Locate Godot project
         run: |
           set -euo pipefail
@@ -157,7 +166,7 @@ jobs:
 
       - name: Upload release APK artifact (if built)
         uses: actions/upload-artifact@v4
-          with:
+        with:
           name: MINERAST-release-apk
           path: ${{ env.PROJECT_DIR }}/build/android/MINERAST-release.apk
           if-no-files-found: ignore
