@@ -25,6 +25,20 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
+      - name: Locate Godot project
+        run: |
+          set -euo pipefail
+          PROJECT_FILE="$(find . -maxdepth 3 -name project.godot -print | head -n 1)"
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "project.godot not found in repository:"
+            find . -maxdepth 2 | head -n 50
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$PROJECT_FILE")"
+          echo "Godot project directory: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          grep -n "main_scene" "$PROJECT_FILE"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -92,11 +106,14 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
 
       - name: Import project resources
-        run: godot --headless --path . --import
+        run: |
+          cd "$PROJECT_DIR"
+          godot --headless --editor --path . --import --quit
 
       - name: Run MINERAST self-test
         run: |
           set -euo pipefail
+          cd "$PROJECT_DIR"
           timeout 240 godot --headless --path . -- --minerast-test | tee self-test.log
           grep -q "MINERAST_TEST_OK" self-test.log
 
@@ -107,6 +124,7 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           set -euo pipefail
+          cd "$PROJECT_DIR"
           mkdir -p build/android
           godot --headless --verbose --path . --export-debug "Android" build/android/MINERAST.apk
           test -f build/android/MINERAST.apk
@@ -116,7 +134,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MINERAST-debug-apk
-          path: build/android/MINERAST.apk
+          path: ${{ env.PROJECT_DIR }}/build/android/MINERAST.apk
           if-no-files-found: error
 
       - name: Export signed release APK (only if signing secrets are set)
@@ -130,6 +148,7 @@ jobs:
             echo "No release signing secrets configured; skipping release APK."
             exit 0
           fi
+          cd "$PROJECT_DIR"
           echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/release.keystore"
           godot --headless --verbose --path . --export-release "Android" build/android/MINERAST-release.apk
@@ -138,7 +157,7 @@ jobs:
 
       - name: Upload release APK artifact (if built)
         uses: actions/upload-artifact@v4
-        with:
+          with:
           name: MINERAST-release-apk
-          path: build/android/MINERAST-release.apk
+          path: ${{ env.PROJECT_DIR }}/build/android/MINERAST-release.apk
           if-no-files-found: ignore
