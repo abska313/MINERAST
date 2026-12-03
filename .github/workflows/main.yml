@@ -31,7 +31,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # Use the Android SDK preinstalled on the GitHub runner.
       - name: Install Android SDK packages
         run: |
           set -euo pipefail
@@ -65,7 +64,7 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           unzip -q templates.tpz
           cp -r templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
-          godot --version
+          ./godot --version
 
       - name: Generate debug keystore and Godot editor settings
         run: |
